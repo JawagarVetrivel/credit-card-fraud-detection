@@ -1,0 +1,15 @@
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.env
+.env.*
+.pytest_cache/
+.ipynb_checkpoints/
+.DS_Store
+data/*.csv
+rerun/
+*.ppt
+*.pptx
+*.pdf
+*.docx

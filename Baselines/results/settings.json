@@ -1,0 +1,71 @@
+{
+  "source": "https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud",
+  "sha256": "76274b691b16a6c49d3f159c883398e03ccd6d1ee12d9d8ee38f4b4b98551a89",
+  "rows": 284807,
+  "columns": 31,
+  "duplicate_rows_after_first": 1081,
+  "missing": 0,
+  "rows_in_split": [
+    170882,
+    56963,
+    56962
+  ],
+  "first_validation_second": 120396,
+  "first_test_second": 145248,
+  "features": [
+    "V1",
+    "V2",
+    "V3",
+    "V4",
+    "V5",
+    "V6",
+    "V7",
+    "V8",
+    "V9",
+    "V10",
+    "V11",
+    "V12",
+    "V13",
+    "V14",
+    "V15",
+    "V16",
+    "V17",
+    "V18",
+    "V19",
+    "V20",
+    "V21",
+    "V22",
+    "V23",
+    "V24",
+    "V25",
+    "V26",
+    "V27",
+    "V28",
+    "Amount"
+  ],
+  "seeds": [
+    11,
+    22,
+    33,
+    44,
+    55
+  ],
+  "parameters": {
+    "n_estimators": 100,
+    "max_depth": 4,
+    "learning_rate": 0.1,
+    "tree_method": "hist",
+    "subsample": 0.8,
+    "colsample_bytree": 0.8,
+    "n_jobs": 2,
+    "eval_metric": "logloss"
+  },
+  "ratio": 0.1,
+  "base_cost": 5,
+  "false_alarm_costs": [
+    1,
+    5,
+    10
+  ],
+  "stage": "review1"
+}

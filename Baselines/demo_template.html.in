@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>How much fraud loss can we prevent? | BCSE441L</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#102c42;background:#fff;font:16px/1.46 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1090px;margin:auto;padding:22px clamp(14px,4vw,44px) 32px}
+header,section,form{display:flex;gap:12px 22px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+header{color:#00665b;font-size:13px;font-weight:bold;letter-spacing:.05em} h1{font-size:clamp(26px,4vw,38px);line-height:1.12;margin:18px 0 5px;letter-spacing:-.04em}
+p{margin:6px 0 15px;color:#385164}h2{font-size:21px;margin:19px 0 8px;letter-spacing:-.02em}
+form{font-weight:600;background:#edf4f6;padding:14px 17px}label{display:flex;align-items:center;gap:9px}
+button,select{font:inherit;padding:6px 12px;border-radius:5px;color:#102c42;border:1px solid #6f8998;background:white;cursor:pointer}
+button{background:#006c5c;color:white;border:1px solid #006c5c;font-weight:bold}button:hover{background:#004a40}button:disabled{opacity:.65;cursor:wait}
+:focus-visible{outline:3px solid #c25412;outline-offset:3px}#status{font-size:14px;min-height:22px;margin:8px 0 0}#mode{font-weight:600;color:#00695c}
+.scroll{overflow:auto}table{width:100%;border-collapse:collapse;text-align:right;white-space:nowrap}th,td{padding:9px 13px;border-bottom:1px solid #d7e1e5}th:first-child{text-align:left}
+thead th{background:#133348;font-size:14px;color:white;font-weight:600}tbody tr.top{background:#dff5ef;color:#005c50}td:last-child{font-weight:bold}
+aside{margin:12px 0 0;font-size:17px;line-height:1.5;color:#005d52;font-weight:600} small,footer,details{font-size:14px;color:#435e70}
+details{margin:12px 0 6px}summary{cursor:pointer;font-weight:600;color:#075c78}footer{border-top:1px solid #d2e1e6;padding-top:11px;margin-top:14px}a{color:#075c78}
+@media(max-width:700px){body{font-size:15px}main{padding-top:14px}th,td{padding:8px}#mode{font-size:14px}section{display:block}form{gap:11px}header{font-size:11px}}
+</style>
+<main>
+<header><span>BCSE441L &nbsp; / &nbsp; TOPIC 19</span><span>REVIEW 1 &nbsp; / &nbsp; VALIDATION</span></header>
+<h1>How much fraud loss can we prevent?</h1>
+<p>Approving all 56,963 payments would lose 12,231.09 units across 57 frauds. Each false alarm reduces the amount saved.</p>
+<form onsubmit="return false">
+<label>Cost per false alarm <select id="cost"><option>1</option><option selected>5</option><option>10</option></select></label>
+<label>Training seed <select id="seed"><option>11</option><option>22</option><option>33</option><option>44</option><option>55</option></select></label>
+<button type="button" id="run">Run all 3 models locally</button>
+</form>
+<p id="status" role="status">The tables start with saved results. Run the fitted seed 11 models on the embedded validation data without internet access.</p>
+<noscript>Enable JavaScript in your browser to use this demo. The PDF presentation includes the main results.</noscript>
+<section><h2 id="runTitle">One training run</h2><span id="mode"></span></section>
+<div class="scroll"><table aria-labelledby="runTitle"><thead><tr><th>Training data</th><th>Frauds caught</th><th>Value missed</th><th>False alarms</th><th>Alert cost</th><th>Net savings</th></tr></thead><tbody id="one"></tbody></table></div>
+<aside id="explain" aria-live="polite"></aside>
+<h2 id="meanTitle">Average across five saved runs</h2>
+<div class="scroll"><table aria-labelledby="meanTitle"><thead><tr><th>Training data</th><th>F1 score</th><th>False alarms</th><th>Total alerts</th><th>Net savings ± SD</th></tr></thead><tbody id="means"></tbody></table></div>
+<aside id="lead"></aside>
+<details><summary>How do the models choose which payments to flag?</summary>
+<p>Each method uses 100 XGBoost trees. The live calculation walks the saved trees for every validation row. It ranks each model’s raw scores and checks the end of every tied group. It keeps the cutoff with the greatest savings, choosing fewer alerts in a tie. Approving everything is also an option. Scores are recalculated locally for seed 11. The other seeds show saved Python results.</p>
+<p>Net savings = 12,231.09 − missed fraud value − false alarms × cost. We assume each correct alert prevents the full loss. The alert prices are hypothetical. The same data select and evaluate the cutoffs, so these estimates may be optimistic. SD is the sample standard deviation across five seeds on this one period.</p></details>
+<footer>Data from <a href="https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud">ULB and Worldline</a>. The embedded validation subset is available under <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a> and <a href="https://opendatacommons.org/licenses/dbcl/1-0/">DbCL 1.0</a>. All calculations run on this device.</footer>
+</main>
+<script>
+const el = id => document.getElementById(id);
+const runs=@@RUNS@@;
+const trees=@@TREES@@;
+const names={Plain:"Original",Under:"Undersampling",Over:"Oversampling"};
+const methods=Object.keys(names);
+const fmt=(x,n=2)=>x.toLocaleString('en-US',{minimumFractionDigits:n,maximumFractionDigits:n});
+const avg=xs=>xs.reduce((a,b)=>a+b,0)/xs.length;
+const sd=xs=>Math.sqrt(xs.reduce((s,x)=>s+(x-avg(xs))**2,0)/(xs.length-1));
+const cost=el('cost'), seed=el('seed'), run=el('run');
+let live=null;
+function render(){
+ const c=+cost.value, s=+seed.value, scored=live&&s===11;
+ const group=runs.filter(r=>r.fp_cost===c);
+ const now=scored?live[c]:group.filter(r=>r.seed===s);
+ el('mode').textContent=(scored?'Local predictions':'Saved results')+' • Seed '+s;
+ const best=Math.max(...now.map(r=>r.saved));
+ el('one').innerHTML=now.map(r=>`<tr class="${r.saved===best?'top':''}"><th scope="row">${names[r.method]}</th><td>${r.TP} / 57</td><td>${fmt(r.missed_amount)}</td><td>${fmt(r.FP,0)}</td><td>${fmt(c*r.FP,0)}</td><td>${fmt(r.saved)}</td></tr>`).join('');
+ const [a,b,d]=now;
+ el('explain').textContent=(a.missed_amount===d.missed_amount&&a.FP>d.FP)?
+  `Oversampling caught the same fraud value with ${a.FP-d.FP} fewer false alarms. That saved an extra ${fmt(d.saved-a.saved)} units.`:
+  `Original model savings = 12,231.09 − ${fmt(a.missed_amount)} − (${fmt(a.FP,0)} × ${c}) = ${fmt(a.saved)} units.`;
+ const summary=methods.map(method=>{
+   const values=field=>group.filter(r=>r.method===method).map(r=>r[field]);
+   return {method,f:avg(values('F1')),fp:avg(values('FP')),alerts:avg(values('alerts')),net:avg(values('saved')),std:sd(values('saved'))};
+ });
+ const [winner,next]=[...summary].sort((x,y)=>y.net-x.net);
+ el('means').innerHTML=summary.map(r=>`<tr class="${r===winner?'top':''}"><th scope="row">${names[r.method]}</th><td>${fmt(r.f,3)}</td><td>${fmt(r.fp,1)}</td><td>${fmt(r.alerts,1)}</td><td>${fmt(r.net)} ± ${fmt(r.std)}</td></tr>`).join('');
+ el('lead').textContent=(winner.method==='Plain'?'The original model':names[winner.method])+' leads by '+fmt(winner.net-next.net)+' units on average, with '+fmt(winner.fp,1)+' false alarms per run.';
+}
+// Traverse the same numeric splits as XGBoost. Adding a common intercept and
+// applying the monotone logistic link would leave the ordering unchanged.
+function predict(data,method){
+ const scores=new Float64Array(data.length/31);
+ for(const tree of trees[method])for(const node of tree)node[1]=Math.fround(node[1]);
+ for(let i=0;i<scores.length;i++){
+  const pos=31*i;
+  for(const tree of trees[method]){
+   let n=tree[0];
+   while(n[2]>=0)n=tree[data[pos+n[0]]<n[1]?n[2]:n[3]];
+   scores[i]+=n[1];
+  }
+ }
+ return scores;
+}
+function calculate(data){
+ const out={1:[],5:[],10:[]};
+ for(const method of methods){
+  const scores=predict(data,method);
+  const order=Array.from(scores.keys()).sort((i,j)=>scores[j]-scores[i]);
+  const total=order.reduce((sum,i)=>sum+data[31*i+29]*data[31*i+30],0);
+  for(const c of [1,5,10]){
+   let tp=0,fp=0,caught=0,best=0;
+   let result={method,TP:0,FP:0,saved:0,missed_amount:total/100};
+   for(let j=0;j<order.length;j++){
+    const i=order[j];
+    if(data[31*i+29]===1){tp++;caught+=data[31*i+30];}else fp++;
+    if(scores[i]===scores[order[j+1]])continue;
+    const gain=caught-c*100*fp;
+    if(gain>best){result={method,TP:tp,FP:fp,saved:gain/100,missed_amount:(total-caught)/100};best=gain;}
+   }
+   const expected=runs.find(r=>r.method===method&&r.seed===11&&r.fp_cost===c);
+   for(const key of ['TP','FP','saved','missed_amount'])if(Math.abs(expected[key]-result[key])>.001)throw Error(method+' '+key+' differs from Python results');
+   out[c].push(result);
+  }
+ }
+ return out;
+}
+run.onclick=async()=>{
+ run.disabled=seed.disabled=cost.disabled=true;
+ el('status').textContent='Scoring 56,963 payments with each model and checking all three prices…';
+ await new Promise(done=>setTimeout(done,60));
+ try{
+  const raw=atob('@@DATA@@');
+  const data=new Float32Array(Uint8Array.from(raw,ch=>ch.charCodeAt(0)).buffer);
+  live=calculate(data);
+  seed.value='11';
+  el('status').textContent='All three seed 11 models ran locally. Counts, missed amounts and savings match Python at all three prices.';
+ }catch(e){live=null;el('status').textContent='Showing saved results. Local check failed. Use python demo.py --live to verify the data. '+e.message;}
+ render();run.disabled=seed.disabled=cost.disabled=false;
+};
+seed.onchange=cost.onchange=render;
+render();
+</script></html>
